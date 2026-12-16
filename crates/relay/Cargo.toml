@@ -1,0 +1,19 @@
+[package]
+name = "duet-relay"
+description = "Relay WebSocket nối app mobile với bridge trên máy tính"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+duet-protocol.workspace = true
+axum.workspace = true
+tokio.workspace = true
+futures-util.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+anyhow.workspace = true
+dotenvy = "0.15"
+
+[dev-dependencies]
+tokio-tungstenite.workspace = true

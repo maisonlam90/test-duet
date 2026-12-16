@@ -1,0 +1,18 @@
+[package]
+name = "duet-mobile"
+description = "App điện thoại nhắn tin với Claude Code qua relay"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+dioxus = "0.7"
+duet-client-core.workspace = true
+duet-protocol.workspace = true
+tokio.workspace = true
+futures-util.workspace = true
+
+[features]
+default = ["mobile"]
+mobile = ["dioxus/mobile"]
+desktop = ["dioxus/desktop"]

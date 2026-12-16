@@ -1,0 +1,58 @@
+* { box-sizing: border-box; }
+html, body, #main { margin: 0; height: 100%; }
+body {
+  font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #f4f4f6; color: #1d1d1f;
+}
+@media (prefers-color-scheme: dark) {
+  body { background: #111214; color: #ececf0; }
+  .bubble.assistant, input, textarea, header, footer { background: #1c1d21 !important; color: #ececf0; }
+}
+button {
+  border: 0; border-radius: 10px; padding: 10px 14px;
+  background: #d97757; color: white; font-size: 15px;
+}
+button:disabled { opacity: .45; }
+input, textarea {
+  width: 100%; border: 1px solid #ccc; border-radius: 10px;
+  padding: 10px; font-size: 16px; background: white;
+}
+.setup { padding: 32px 20px; display: flex; flex-direction: column; gap: 10px; }
+.setup h1 { font-size: 22px; margin: 0 0 4px; }
+.hint { color: #777; margin: 0 0 8px; }
+.error { color: #c0392b; white-space: pre-wrap; }
+.chat { display: flex; flex-direction: column; height: 100vh; }
+header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; background: white; border-bottom: 1px solid #ddd;
+  padding-top: max(10px, env(safe-area-inset-top));
+}
+.title { font-weight: 600; }
+.status { font-size: 12px; }
+.status.on { color: #2e9d57; }
+.status.off { color: #c0392b; }
+.actions { display: flex; gap: 6px; }
+.actions button { padding: 6px 10px; font-size: 13px; background: #8a8a8e; }
+.messages {
+  flex: 1; overflow-y: auto; display: flex; flex-direction: column-reverse;
+  gap: 8px; padding: 12px;
+}
+.bubble {
+  max-width: 85%; padding: 9px 12px; border-radius: 14px;
+  white-space: pre-wrap; word-wrap: break-word; line-height: 1.4;
+}
+.bubble.user { align-self: flex-end; background: #d97757; color: white; }
+.bubble.assistant { align-self: flex-start; background: white; }
+.bubble.tool {
+  align-self: flex-start; font-family: ui-monospace, monospace; font-size: 12px;
+  color: #666; background: transparent; padding: 2px 4px;
+}
+.bubble.tool::before { content: "⚙ "; }
+.bubble.error { align-self: center; color: #c0392b; font-size: 13px; }
+.cursor { opacity: .6; }
+footer {
+  display: flex; gap: 8px; padding: 8px; background: white; border-top: 1px solid #ddd;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+footer textarea { height: 44px; resize: none; }
+.stop { background: #c0392b; }

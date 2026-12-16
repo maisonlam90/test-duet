@@ -1,0 +1,6 @@
+[application]
+name = "duet-mobile"
+
+[bundle]
+identifier = "io.github.maisonlam90.duet"
+publisher = "maisonlam90"
