@@ -21,6 +21,7 @@ và xem câu trả lời hiện dần theo thời gian thực. Toàn bộ viết
 | `crates/bridge` | Chạy trên máy tính: nhận tin, gọi Claude Code CLI, gửi từng đoạn trả lời về |
 | `crates/client-core` | Lõi app: trạng thái khung chat và kết nối tới relay (không phụ thuộc giao diện) |
 | `apps/mobile` | App Dioxus 0.7 (Android trước), dùng `client-core` |
+| `web/index.html` | Bản web: một file HTML duy nhất, relay phục vụ ở địa chỉ gốc `/` |
 
 Cách bridge gọi Claude Code:
 
@@ -95,6 +96,28 @@ Nếu không tìm thấy, đặt `CLAUDE_BIN` là đường dẫn đầy đủ.
 - **Relay trên VPS:** chạy `duet-relay` trên server, đặt sau reverse proxy có TLS
   (Caddy, Nginx) để dùng `wss://`, rồi trỏ `RELAY_URL` của bridge và app về đó.
 
+## Bản web: mở trình duyệt là nhắn tin được
+
+Relay phục vụ sẵn trang chat ở địa chỉ gốc, không cần build gì thêm.
+
+1. Chạy relay (và bridge nếu muốn nói chuyện với Claude Code thật) như phần trên.
+2. Trên điện thoại hoặc máy tính, mở `http://<IP máy tính>:8787/`
+   (trên chính máy đó: `http://localhost:8787/`).
+3. Nhập mã ghép nối rồi bấm **Kết nối**. Enter để gửi, Shift+Enter để xuống dòng.
+
+Trình duyệt không gửi được header `Authorization` qua WebSocket, nên trang web gửi mã
+ghép nối trong tin nhắn đầu tiên (`{"type":"auth",...}`). Relay đóng kết nối ngay nếu mã sai.
+Trang chạy qua `http://` nên mã đi dạng chữ thường: chỉ dùng trong mạng LAN, Tailscale,
+hoặc đặt relay sau HTTPS.
+
+### Thử ngay, không cần Claude Code
+
+- **Relay chế độ demo:** `.\target\release\duet-relay.exe --demo` (hoặc đặt `DUET_DEMO=1`).
+  Khi chưa có bridge, relay tự trả lời giả lập để thử giao diện. Khi bridge kết nối,
+  tin nhắn lại đi tới Claude Code thật.
+- **Demo ngay trong trình duyệt:** nút **Thử demo ngay** trên trang, không cần mã ghép nối
+  và không gửi gì đi đâu.
+
 ## Build app điện thoại (Android)
 
 App dùng [Dioxus 0.7](https://dioxuslabs.com). Cần trên máy build:
@@ -131,7 +154,8 @@ một cửa sổ trên máy tính.
 cargo test
 ```
 
-Gồm test giao thức, test relay qua WebSocket thật, test lõi khung chat, và một test
+Gồm test giao thức, test relay qua WebSocket thật (cả đăng nhập kiểu trình duyệt,
+trang web ở `/` và chế độ demo), test lõi khung chat, và một test
 đầu-cuối: điện thoại → relay → bridge → một "claude" giả in luồng JSON → điện thoại,
 kiểm tra cả việc nối session bằng `--resume`. Test đầu-cuối chỉ chạy trên Linux/macOS.
 
@@ -141,3 +165,5 @@ kiểm tra cả việc nối session bằng `--resume`. Test đầu-cuối chỉ
 - Mỗi lúc chỉ chạy một lượt. Chưa duyệt quyền từ điện thoại khi Claude cần xin phép.
 - Lịch sử chat chỉ nằm trong app khi đang mở, chưa lưu lại.
 - Chưa build và chạy thử trên điện thoại thật hay iOS.
+- Bản web chưa có giao diện Dioxus: đó là một trang HTML viết tay, cùng giao thức và cùng
+  cách hiển thị với app.

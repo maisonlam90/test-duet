@@ -141,8 +141,11 @@ impl ChatState {
                 self.busy = false;
                 self.push(ItemKind::Error, message.clone(), false);
             }
-            Message::UserMessage { .. } | Message::NewSession | Message::Cancel | Message::Ping => {
-            }
+            Message::Auth { .. }
+            | Message::UserMessage { .. }
+            | Message::NewSession
+            | Message::Cancel
+            | Message::Ping => {}
         }
     }
 }

@@ -42,6 +42,9 @@ impl Role {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Message {
+    /// Đăng nhập bằng tin nhắn đầu tiên, cho trình duyệt (không gửi được header).
+    Auth { token: String, role: Role },
+
     // ---- điện thoại -> bridge ----
     /// Người dùng gửi một câu cho Claude Code.
     UserMessage { id: String, text: String },
@@ -102,7 +105,15 @@ impl Message {
 
     /// Tin nhắn này có được phép đi từ bridge xuống điện thoại không.
     pub fn is_bridge_to_client(&self) -> bool {
-        !self.is_client_to_bridge()
+        matches!(
+            self,
+            Message::BridgeStatus { .. }
+                | Message::AssistantDelta { .. }
+                | Message::AssistantMessage { .. }
+                | Message::ToolUse { .. }
+                | Message::TurnDone { .. }
+                | Message::Error { .. }
+        )
     }
 }
 
@@ -163,6 +174,13 @@ mod tests {
             text: "a".into(),
         };
         assert!(delta.is_bridge_to_client());
+    }
+
+    #[test]
+    fn auth_is_neither_direction() {
+        let a = Message::from_json(r#"{"type":"auth","token":"x","role":"client"}"#).unwrap();
+        assert!(!a.is_client_to_bridge());
+        assert!(!a.is_bridge_to_client());
     }
 
     #[test]
