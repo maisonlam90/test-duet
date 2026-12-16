@@ -1,0 +1,10 @@
+[package]
+name = "duet-protocol"
+description = "Kiểu tin nhắn dùng chung giữa app mobile, relay và bridge"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

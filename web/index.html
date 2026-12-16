@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Duet ↔ Claude Code</title>
+<style>
+  :root {
+    --bg: #f4f4f6; --panel: #ffffff; --text: #1d1d1f; --muted: #77777c;
+    --line: #dddde2; --accent: #d97757; --ok: #2e9d57; --bad: #c0392b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111214; --panel: #1c1d21; --text: #ececf0; --muted: #9a9aa2; --line: #2c2d33; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); font-size: 16px;
+  }
+  button {
+    border: 0; border-radius: 10px; padding: 10px 14px; font-size: 15px;
+    background: var(--accent); color: #fff; cursor: pointer;
+  }
+  button.secondary { background: #8a8a8e; }
+  button:disabled { opacity: .45; cursor: default; }
+  input, textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px; font-size: 16px; background: var(--panel); color: var(--text);
+    font-family: inherit;
+  }
+  .hidden { display: none !important; }
+  .app { max-width: 720px; margin: 0 auto; height: 100%; }
+
+  .setup { padding: 32px 20px; display: flex; flex-direction: column; gap: 10px; }
+  .setup h1 { font-size: 22px; margin: 0 0 4px; }
+  .hint { color: var(--muted); margin: 0 0 8px; line-height: 1.4; }
+  .or { text-align: center; color: var(--muted); font-size: 13px; margin: 6px 0; }
+  .error { color: var(--bad); white-space: pre-wrap; }
+
+  .chat { display: flex; flex-direction: column; height: 100%; }
+  header {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--line);
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+  .title { font-weight: 600; }
+  .status { font-size: 12px; }
+  .status.on { color: var(--ok); }
+  .status.off { color: var(--bad); }
+  .actions { display: flex; gap: 6px; }
+  .actions button { padding: 6px 10px; font-size: 13px; background: #8a8a8e; }
+  .banner {
+    font-size: 12px; color: var(--muted); text-align: center;
+    padding: 6px 12px; border-bottom: 1px solid var(--line);
+  }
+  .messages {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column;
+    gap: 8px; padding: 12px;
+  }
+  .empty { margin: auto; color: var(--muted); text-align: center; font-size: 14px; }
+  .bubble {
+    max-width: 85%; padding: 9px 12px; border-radius: 14px;
+    white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4;
+  }
+  .bubble.user { align-self: flex-end; background: var(--accent); color: #fff; }
+  .bubble.assistant { align-self: flex-start; background: var(--panel); }
+  .bubble.tool {
+    align-self: flex-start; font-family: ui-monospace, Menlo, monospace; font-size: 12px;
+    color: var(--muted); padding: 2px 4px;
+  }
+  .bubble.tool::before { content: "⚙ "; }
+  .bubble.error { align-self: center; color: var(--bad); font-size: 13px; }
+  .bubble.streaming::after { content: "▍"; opacity: .6; }
+  footer {
+    display: flex; gap: 8px; padding: 8px; background: var(--panel);
+    border-top: 1px solid var(--line);
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  footer textarea { height: 44px; resize: none; }
+  .stop { background: var(--bad); }
+</style>
+</head>
+<body>
+<div class="app">
+  <section id="setup" class="setup">
+    <h1>Duet ↔ Claude Code</h1>
+    <p class="hint">Nhập mã ghép nối (DUET_TOKEN) giống trên máy tính để nhắn tin với Claude Code.</p>
+    <label for="url">Địa chỉ relay</label>
+    <input id="url" autocomplete="off" spellcheck="false">
+    <label for="token">Mã ghép nối</label>
+    <input id="token" type="password" autocomplete="off">
+    <button id="connect">Kết nối</button>
+    <div class="or">hoặc</div>
+    <button id="demo" class="secondary">Thử demo ngay (câu trả lời giả lập)</button>
+    <p id="setup-error" class="error"></p>
+  </section>
+
+  <section id="chat" class="chat hidden">
+    <header>
+      <div>
+        <div id="title" class="title">Claude Code</div>
+        <div id="status" class="status off">máy tính offline</div>
+      </div>
+      <div class="actions">
+        <button id="new">Mới</button>
+        <button id="leave">Thoát</button>
+      </div>
+    </header>
+    <div id="banner" class="banner hidden"></div>
+    <div id="messages" class="messages"></div>
+    <footer>
+      <textarea id="input" placeholder="Nhắn cho Claude Code…"></textarea>
+      <button id="send">Gửi</button>
+      <button id="stop" class="stop hidden">Dừng</button>
+    </footer>
+  </section>
+</div>
+
+<script>
+"use strict";
+// Bản build chỉ có demo (dùng để mở thử ở bất kỳ đâu, không kết nối gì).
+const DEMO_ONLY = false;
+
+const $ = (id) => document.getElementById(id);
+
+// ---------- Trạng thái khung chat (giống crates/client-core) ----------
+const state = { items: [], online: false, busy: false, project: null, draft: null };
+let nextKey = 0;
+
+function push(kind, text, streaming = false) {
+  const item = { key: ++nextKey, kind, text, streaming };
+  state.items.push(item);
+  return item;
+}
+function finishDraft() {
+  if (state.draft) { state.draft.streaming = false; state.draft = null; }
+}
+function newId() {
+  return (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
+}
+function apply(msg) {
+  switch (msg.type) {
+    case "bridge_status":
+      state.online = msg.online; state.busy = msg.busy; state.project = msg.project;
+      if (!msg.online) finishDraft();
+      break;
+    case "assistant_delta":
+      if (state.draft) state.draft.text += msg.text;
+      else state.draft = push("assistant", msg.text, true);
+      break;
+    case "assistant_message":
+      if (state.draft) { state.draft.text = msg.text; finishDraft(); }
+      else push("assistant", msg.text);
+      break;
+    case "tool_use":
+      finishDraft();
+      push("tool", msg.summary === msg.name ? msg.name : msg.name + ": " + msg.summary);
+      break;
+    case "turn_done":
+      finishDraft(); state.busy = false;
+      if (msg.is_error) push("error", msg.result || "Lượt này bị lỗi");
+      break;
+    case "error":
+      finishDraft(); state.busy = false; push("error", msg.message);
+      break;
+  }
+  render();
+}
+
+// ---------- Hiển thị ----------
+function render() {
+  const box = $("messages");
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.replaceChildren();
+  if (state.items.length === 0) {
+    const e = document.createElement("div");
+    e.className = "empty";
+    e.textContent = state.online ? "Gửi một câu để bắt đầu." : "Máy tính chưa kết nối.";
+    box.append(e);
+  }
+  for (const it of state.items) {
+    const d = document.createElement("div");
+    d.className = "bubble " + it.kind + (it.streaming ? " streaming" : "");
+    d.textContent = it.text;
+    box.append(d);
+  }
+  if (nearBottom) box.scrollTop = box.scrollHeight;
+
+  $("title").textContent = state.project || "Claude Code";
+  const st = $("status");
+  st.textContent = !state.online ? "máy tính offline" : state.busy ? "đang trả lời…" : "sẵn sàng";
+  st.className = "status " + (state.online ? "on" : "off");
+  $("send").classList.toggle("hidden", state.busy);
+  $("stop").classList.toggle("hidden", !state.busy);
+  $("send").disabled = !state.online || !$("input").value.trim();
+  $("input").disabled = !state.online;
+  $("new").disabled = state.busy;
+  if (state.online && !$("chat").classList.contains("hidden") && !$("chat").contains(document.activeElement)) {
+    $("input").focus();
+  }
+}
+
+function showChat(banner) {
+  $("setup").classList.add("hidden");
+  $("chat").classList.remove("hidden");
+  $("banner").textContent = banner || "";
+  $("banner").classList.toggle("hidden", !banner);
+  render();
+  $("input").focus();
+}
+function showSetup(error) {
+  $("chat").classList.add("hidden");
+  $("setup").classList.remove("hidden");
+  $("setup-error").textContent = error || "";
+  $("connect").disabled = false;
+  $("connect").textContent = "Kết nối";
+}
+
+// ---------- Kết nối thật tới relay ----------
+let ws = null;
+let transport = null; // hàm gửi tin: thật hoặc demo
+
+function defaultRelayUrl() {
+  if (location.protocol === "http:" || location.protocol === "https:") {
+    return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+  }
+  return "";
+}
+
+function connect() {
+  const url = $("url").value.trim();
+  const token = $("token").value.trim();
+  if (!url || !token) { showSetup("Cần nhập địa chỉ relay và mã ghép nối."); return; }
+  $("connect").disabled = true;
+  $("connect").textContent = "Đang kết nối…";
+  let opened = false;
+  try { ws = new WebSocket(url); } catch (e) { showSetup("Địa chỉ relay không hợp lệ: " + e.message); return; }
+  ws.onopen = () => {
+    opened = true;
+    // Trình duyệt không gửi được header, nên đăng nhập bằng tin nhắn đầu tiên.
+    ws.send(JSON.stringify({ type: "auth", token, role: "client" }));
+    transport = (m) => ws && ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m));
+    state.items = state.items.filter((i) => i.kind !== "error");
+    showChat("");
+  };
+  ws.onmessage = (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+    apply(msg);
+  };
+  ws.onclose = () => {
+    const wasOpen = opened;
+    ws = null; transport = null;
+    state.online = false; state.busy = false; finishDraft();
+    if (!wasOpen) showSetup("Không kết nối được relay. Kiểm tra địa chỉ và relay đang chạy.");
+    else if (state.items.some((i) => i.kind === "error" && i.text === "Sai mã ghép nối")) showSetup("Sai mã ghép nối.");
+    else { push("error", "Mất kết nối tới relay"); render(); }
+  };
+}
+
+// ---------- Demo trong trình duyệt (không cần relay) ----------
+const demo = { timer: null, replyTo: null };
+const DEMO_PROJECT = "demo (giả lập)";
+
+function demoReply(q) {
+  return "Đây là bản demo, câu trả lời được giả lập ngay trong trình duyệt, không phải từ Claude Code.\n\n" +
+    "Bạn vừa gửi: “" + q.trim() + "”.\n\n" +
+    "Khi chạy relay và bridge trên máy tính rồi kết nối bằng mã ghép nối, tin nhắn sẽ tới " +
+    "Claude Code trong thư mục dự án và câu trả lời thật sẽ hiện dần ở đây.";
+}
+function demoSend(m) {
+  const emit = (msg) => setTimeout(() => apply(msg), 0);
+  if (m.type === "cancel") {
+    if (demo.timer) {
+      clearInterval(demo.timer); demo.timer = null;
+      emit({ type: "turn_done", reply_to: demo.replyTo, session_id: null, is_error: true, result: "Đã dừng theo yêu cầu" });
+      emit({ type: "bridge_status", online: true, busy: false, project: DEMO_PROJECT });
+    }
+    return;
+  }
+  if (m.type !== "user_message") return;
+  if (demo.timer) {
+    emit({ type: "error", reply_to: m.id, message: "Đang trả lời câu trước, hãy chờ hoặc bấm Dừng" });
+    return;
+  }
+  demo.replyTo = m.id;
+  emit({ type: "bridge_status", online: true, busy: true, project: DEMO_PROJECT });
+  const full = demoReply(m.text);
+  const words = full.split(/(?= )/);
+  let i = -1;
+  demo.timer = setInterval(() => {
+    if (i === -1) {
+      apply({ type: "tool_use", reply_to: m.id, name: "Read", summary: "README.md (giả lập)" });
+    } else if (i < words.length) {
+      apply({ type: "assistant_delta", reply_to: m.id, text: words[i] });
+    } else {
+      clearInterval(demo.timer); demo.timer = null;
+      apply({ type: "assistant_message", reply_to: m.id, text: full });
+      apply({ type: "turn_done", reply_to: m.id, session_id: null, is_error: false, result: null });
+      apply({ type: "bridge_status", online: true, busy: false, project: DEMO_PROJECT });
+    }
+    i++;
+  }, 35);
+}
+function startDemo() {
+  transport = demoSend;
+  apply({ type: "bridge_status", online: true, busy: false, project: DEMO_PROJECT });
+  showChat("Bản demo: câu trả lời là giả lập, không kết nối tới Claude Code.");
+}
+
+// ---------- Nút bấm ----------
+function sendInput() {
+  const text = $("input").value.trim();
+  if (!text || !transport || !state.online) return;
+  finishDraft();
+  push("user", text);
+  state.busy = true;
+  $("input").value = "";
+  render();
+  transport({ type: "user_message", id: newId(), text });
+}
+
+$("connect").onclick = connect;
+$("demo").onclick = startDemo;
+$("send").onclick = sendInput;
+$("stop").onclick = () => transport && transport({ type: "cancel" });
+$("new").onclick = () => {
+  state.items = []; state.draft = null;
+  if (transport) transport({ type: "new_session" });
+  render();
+};
+$("leave").onclick = () => {
+  if (demo.timer) { clearInterval(demo.timer); demo.timer = null; }
+  if (ws) { const w = ws; ws = null; w.onclose = null; w.close(); }
+  transport = null; state.items = []; state.draft = null; state.online = false; state.busy = false;
+  if (DEMO_ONLY) startDemo(); else showSetup("");
+};
+$("input").addEventListener("input", render);
+$("input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendInput(); }
+});
+$("token").addEventListener("keydown", (e) => { if (e.key === "Enter") connect(); });
+
+$("url").value = defaultRelayUrl();
+if (DEMO_ONLY) {
+  $("leave").textContent = "Xóa";
+  startDemo();
+}
+</script>
+</body>
+</html>

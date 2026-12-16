@@ -1,0 +1,21 @@
+[package]
+name = "duet-bridge"
+description = "Chạy trên máy tính: nhận tin từ relay, gọi Claude Code CLI, gửi câu trả lời về"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+duet-protocol.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+anyhow.workspace = true
+dotenvy = "0.15"
+
+[dev-dependencies]
+duet-relay = { path = "../relay" }
+axum.workspace = true

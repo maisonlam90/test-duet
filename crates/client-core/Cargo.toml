@@ -1,0 +1,18 @@
+[package]
+name = "duet-client-core"
+description = "Lõi app mobile: trạng thái khung chat và kết nối tới relay"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+duet-protocol.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+anyhow.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+duet-relay = { path = "../relay" }
+axum.workspace = true
